@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="countries.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="tailwind.config.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=swap" rel="stylesheet">
+</head>
+
+<body class="font-body text-white flex justify-center items-center min-h-dvh overflow-hidden">
+    <div class="flex flex-col items-center gap-5">
+        <p class="" id="question">
+            What country is this?
+        </p>
+        <img src="https://flagpedia.net/data/flags/icon/144x108/ua.webp" alt=""
+            class="scale-75 hover:scale-90 active:scale-50 duration-300">
+        <input type="text" placeholder="Your guess"
+            class="p-2 shadow-inner bg-black bg-opacity-[2%] border border-border border-opacity-5 rounded-full outline-none px-4 text-center">
+    </div>
+</body>
+<script>
+    const question = document.getElementById("question");
+    const image = document.querySelector("img");
+    const input = document.querySelector("input");
+    let currentFlag = "";
+
+    const protocol = location.protocol == "http:" ? "ws://" : "wss://";
+
+    const socket = new WebSocket(protocol + window.location.host);
+
+    input.onkeypress = (event) => {
+        if (event.key === "Enter") {
+            const answer = input.value.trim().toLowerCase();
+            console.log(currentFlag, FLAGS[currentFlag])
+            if (answer === FLAGS[currentFlag].toLowerCase()) {
+                sendMessage({ path: "flags", type: "skip" });
+            } else {
+                sendMessage({ path: "flags", type: "fail", value: answer });
+            }
+            input.value = "";
+        }
+    }
+
+    image.onclick = () => {
+        if (question.innerText.includes("?")) {
+            question.innerText = currentFlag;
+        } else {
+            sendMessage({ path: "flags", type: "skip" });
+        }
+    }
+
+    for (const [key, value] of Object.entries(FLAGS)) {
+        console.log(`${key}: ${value}`);
+    }
+
+    function sendMessage(message) {
+        socket.send(JSON.stringify(message));
+    }
+
+    socket.onclose = () => {
+        location.reload();
+    }
+
+    socket.onopen = () => {
+        let keepaliveCount = 0;
+        setInterval(() => { socket.send("keepalive/" + keepaliveCount++); }, 60 * 1000);
+        sendMessage({ path: "flags", type: "init" })
+        console.log("connected");
+    }
+
+    socket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        switch (data.path) {
+            case "flags":
+                switch (data.type) {
+                    case "set":
+                        image.src = `https://flagpedia.net/data/flags/icon/144x108/${data.data}.webp`;
+                        currentFlag = data.data;
+
+                        question.innerText = "What country is this?"
+
+                        image.animate([{ scale: 1.1 }, { scale: 1 }], { duration: 300, easing: "ease-in-out" });
+                        break;
+                    case "fail":
+                        const p = document.createElement("p");
+                        p.innerText = `${data.value}`;
+                        p.style.position = "absolute";
+                        p.style.userSelect = "none";
+                        p.style.pointerEvents = "none";
+
+                        p.style.textShadow = "0 0 5px black, 0 0 10px black, 0 0 15px black, 0 0 20px black";
+
+                        document.body.appendChild(p);
+
+                        p.style.left = (Math.random() * 0.8 * window.innerWidth + window.innerWidth * 0.1 - p.getBoundingClientRect().width / 2) + "px";
+                        p.style.top  = (Math.random() * 0.8 * window.innerHeight + window.innerHeight * 0.1 - p.getBoundingClientRect().height / 2) + "px";
+
+                        p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2000, easing: "ease-in-out" }).onfinish = () => {
+                            p.remove();
+                        };
+                }
+                break;
+        }
+    }
+
+</script>
+
+</html>
